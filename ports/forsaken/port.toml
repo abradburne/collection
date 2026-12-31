@@ -1,0 +1,91 @@
+#:schema ../config/ports/port.schema.json
+id = "forsaken"
+programs = ["projectx"]
+
+[port]
+engine = "ForsakenX (ProjectX)"
+authors = ["abradburne"]
+repo = ["https://github.com/ForsakenX/forsaken", "https://github.com/ForsakenX/forsaken-libs"]
+installed-file = "projectx"
+
+[[game]]
+title = "Forsaken"
+platform = ["PC"]
+categories = ["First-person shooters"]
+developers = ["Probe Entertainment"]
+publishers = ["Acclaim Entertainment"]
+year = 1998
+blurb = """
+Fly an armed bike through underground tunnels in six degrees of freedom.
+The ForsakenX community engine plays levels from the US Windows CD with
+dual-stick or mouse and keyboard controls. Experimental mission order.
+"""
+size-mb = 105
+
+[[game.source]]
+reference = ["publisher"]
+url = "https://www.mobygames.com/game/117/forsaken/releases/windows/"
+
+[game.data]
+missing-msg = "the forsaken-us folder made by prepare-disc.py from the US PC CD"
+editions = [{ edition = "US PC CD", file = "data/levels/mission.dat" }]
+
+[game.install]
+source = "copy-only"
+prerequisites = """
+Use prepare-disc.py from ports/forsaken on your computer with the original US PC CD's
+raw Track 01 BIN (216,715,632 bytes). Copy the resulting forsaken-us folder into the
+install folder, keeping forsaken-us.id and data together. The remaster is unsupported.
+"""
+prerequisites-short = "the complete forsaken-us folder made with prepare-disc.py"
+
+[[game.install.file]]
+match = "forsaken-us.id"
+beside = "data/levels/mission.dat"
+required = true
+releases = [{ size = 65 }]
+
+[[game.install.file]]
+folder-with = "forsaken-us.id"
+folder = "data"
+target-folder = "data"
+required = "data"
+
+[[game.install.step]]
+do = "place-files"
+
+[game.catalogue]
+linked = true
+description = "ForsakenX community port (commit `5b248702`)"
+prerequisites = "your original US Windows CD, prepared on a computer"
+
+[documents]
+guide-entry = """
+- Forsaken (ForsakenX, Pinedra port by abradburne)
+"""
+guide = """
+Use the original US PC CD. On a computer with Python 3 and unshield or Docker,
+run `python3 ports/forsaken/prepare-disc.py Track01.bin forsaken-us` on your raw
+216,715,632-byte data track. Copy the whole `forsaken-us` folder into
+`/media/fat/pinedra/install/`. In Forsaken choose Install game files, then Launch.
+The remaster and console releases are unsupported. CD music is omitted.
+Change both stick sensitivities and invert individual axes under Stick settings.
+"""
+
+[[documents.notice]]
+table = "engine"
+for = "Forsaken"
+work = "ForsakenX community engine (ProjectX), based on Forsaken by Probe Entertainment"
+from = "github.com/ForsakenX/forsaken"
+licence = "GPL v2 text with an upstream notice about original code of uncertain status. BSD notices on Lua bindings."
+
+[[documents.notice]]
+table = "engine"
+for = "Forsaken dependencies"
+work = "Lua 5.1.4, LuaSocket 2.0.2 and ENet 1.2.5"
+from = "github.com/ForsakenX/forsaken-libs"
+licence = "MIT-style licences in the package"
+
+[[game.artwork.picture]]
+[[game.artwork.picture.layer]]
+entry = "data/pictures/s640x480.bmp"
