@@ -33,8 +33,9 @@ editions = [{ edition = "US PC CD", file = "data/levels/mission.dat" }]
 [game.install]
 source = "copy-only"
 prerequisites = """
-Use prepare-disc.py from ports/forsaken on your computer with the original US PC CD's
-raw Track 01 BIN (216,715,632 bytes). Copy the resulting forsaken-us folder into the
+On your computer run ports/forsaken/prepare-disc.py with your US PC disc ZIP,
+BIN, ISO or full installed Data folder (loose or zipped). Include the CD levels.
+Copy the resulting forsaken-us folder into the
 install folder, keeping forsaken-us.id and data together. The remaster is unsupported.
 """
 prerequisites-short = "the complete forsaken-us folder made with prepare-disc.py"
@@ -64,9 +65,10 @@ guide-entry = """
 - Forsaken (ForsakenX, Pinedra port by abradburne)
 """
 guide = """
-Use the original US PC CD. On a computer with Python 3 and unshield or Docker,
-run `python3 ports/forsaken/prepare-disc.py Track01.bin forsaken-us` on your raw
-216,715,632-byte data track. Copy the whole `forsaken-us` folder into
+On a computer run `python3 ports/forsaken/prepare-disc.py Forsaken.zip forsaken-us`.
+Use the complete US PC Data folder including CD levels, loose or zipped.
+A disc ZIP, BIN, ISO or extracted CD also works with unshield or Docker.
+Copy the whole `forsaken-us` folder into
 `/media/fat/pinedra/install/`. In Forsaken choose Install game files, then Launch.
 The remaster and console releases are unsupported. CD music is omitted.
 Change both stick sensitivities and invert individual axes under Stick settings.

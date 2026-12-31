@@ -8,24 +8,43 @@ The player supplies the PC disc. No game files or engine binaries are included h
 The steps below assume a Collection build containing this title and a local
 engine build. See the build and licence notes below.
 
-## Prepare the US Windows CD
+## Prepare your PC files
 
-Use a computer with Python 3.9 or later and `unshield` on PATH, or Python
-and Docker. Dump the data track of your own original US PC CD as a raw
-2352-byte-per-sector BIN. Only Track 01 is used. The verified file is
-216,715,632 bytes with SHA-256
-`b333365388e993325a5c885259c0307c53382491925dbd3ad378458ad8b8e509`.
-Other pressings, a cooked ISO, console discs and the remaster are unsupported.
+On a computer with Python 3.9 or later, choose **one** input below. All
+formats must contain the original US Windows CD data. Use a new output
+directory. You can pass the ZIP directly to the script without unpacking it.
 
-From the repository root, substitute the path to your BIN. Choose a new
-output directory. Keep your original disc image on the computer.
+| Input | What it must contain | Extra tools |
+| --- | --- | --- |
+| Installed game directory or ZIP | Complete original Data tree, including CD levels | None |
+| Disc ZIP | Track 01 BIN or ISO, optionally alongside a CUE and audio tracks | unshield or Docker |
+| Disc image | Raw Track 01 BIN or its 2048-byte-per-sector ISO | unshield or Docker |
+| Extracted CD folder or ZIP | DATA1.CAB with Data/Levels beside it | unshield or Docker |
+
+From the repository root, run one command, substituting your own path.
 
 ```sh
+python3 ports/forsaken/prepare-disc.py "Forsaken (USA).zip" forsaken-us
+python3 ports/forsaken/prepare-disc.py "/path/to/installed-game.zip" forsaken-us
+python3 ports/forsaken/prepare-disc.py "/path/to/Forsaken/Data" forsaken-us
 python3 ports/forsaken/prepare-disc.py "/path/to/Track 01.bin" forsaken-us
+python3 ports/forsaken/prepare-disc.py "/path/to/Forsaken.iso" forsaken-us
 ```
 
-The tool checks the image before extracting anything, combines the level
-files with the installed assets from DATA1.CAB and generates the level lists.
+For a ZIP of an installed PC game, include the Data directory with the
+subfolders below. A parent folder is fine. The script normalises filename
+case, skips executables and rebuilds the four level lists. If the original
+installer left levels on the CD, copy Data/Levels from the disc into a
+working copy of Data first. Use original files without mods. The script
+checks the asset set before creating the output. Other regional editions,
+the remaster and console versions are unverified and different data will
+be rejected.
+
+The reference BIN is 216,715,632 bytes with SHA-256
+`b333365388e993325a5c885259c0307c53382491925dbd3ad378458ad8b8e509`.
+Its ISO payload is 188,704,768 bytes. The importer checks the logical
+sectors so rips with different padding can work.
+
 Copy **the entire forsaken-us folder** into the MiSTer's install folder.
 Keep the marker and all of data together. The default layout is
 
