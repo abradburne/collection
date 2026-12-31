@@ -19,5 +19,8 @@ for d in configs pilots savegame logs; do
     mkdir -p "$pnd_data/$d"
     ln -s "$pnd_data/$d" "$d"
 done
+# Before the player picks a pilot, GetDefaultPilot uses ./player.txt.
+# Keep that first save in the same place as subsequent named pilots.
+ln -s "$pnd_data/pilots/player.txt" player.txt
 unset PND_PAD_KEYS PND_PAD_MOUSE
 "$pkg/projectx" -fullscreen -mode:640:480 -VSync "$@"
