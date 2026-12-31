@@ -32,6 +32,7 @@ make -C "$src" -j8 PROFILE=0 GL=1 SDL=2 CC="$CC" LUA=lua5.1 \
  LIB="$LIB"
 pkg=$PWD/$src/package
 mkdir -p "$pkg/licences"
+bash /port/unshield.sh "$pkg"
 arm-linux-gnueabihf-strip -o "$pkg/projectx" "$src/projectx"
 cp -r "$src/scripts" /port/{VERSION,run.sh} "$pkg/"
 cp "$src/LICENSE" "$pkg/licences/ForsakenX.txt"

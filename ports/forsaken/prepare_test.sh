@@ -38,6 +38,27 @@ with TemporaryDirectory() as tmp:
         for name, payload in assets.items():
             assert (dest / "data" / name).read_bytes() == payload
 
+    for name in ("archive", "folder"):
+        base = root / name
+        stage = base / "incoming"
+        stage.mkdir(parents=True)
+        if name == "archive":
+            (stage / "Forsaken.zip").write_bytes(archive.read_bytes())
+        else:
+            import shutil
+            shutil.copytree(folder, stage / "data")
+        (base / "pilots").mkdir()
+        (base / "pilots/player.txt").write_bytes(b"saved")
+        prepare(stage, base, install=True)
+        assert (base / "data/levels/mission.dat").read_bytes() == b"test\n"
+        assert (base / "pilots/player.txt").read_bytes() == b"saved"
+        try:
+            prepare(stage, base, install=True)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError("overwrote installed data")
+
     def reject(source):
         dest = root / "rejected"
         try:

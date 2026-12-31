@@ -7,6 +7,10 @@ export LD_LIBRARY_PATH=/media/fat/pinedra/lib
 . /media/fat/pinedra/settings.sh forsaken
 [ "${pnd_data_ok-1}" ] && [ -n "$pnd_data" ] || exit 1
 set -e
+# Also handle an interrupted preparation or files staged before an update.
+if [ ! -f "$pnd_data/data/levels/mission.dat" ] && [ -d "$pnd_data/incoming" ]; then
+    sh "$pkg/prepare.sh"
+fi
 for path in levels/mission.dat levels/battle.dat textures models; do
     [ -e "$pnd_data/data/$path" ] || { echo "Missing data/$path. Reinstall the complete forsaken-us folder." >&2; exit 1; }
 done

@@ -8,7 +8,49 @@ The player supplies the PC disc. No game files or engine binaries are included h
 The steps below assume a Collection build containing this title and a local
 engine build. See the build and licence notes below.
 
-## Prepare your PC files
+## Install on MiSTer
+
+1. Allow 1.6 GB of free space on the game drive for staging and extraction.
+   Keep a backup of your originals. Collection may move files out of its install folder.
+2. Copy **one** source from the table into `/media/fat/pinedra/install/`.
+   Wait for the copy to finish. Use a ZIP filename containing `Forsaken` so
+   the installer can distinguish it from other games.
+3. In **Pinedra Collection → Games → Forsaken**, choose **Install game files**.
+   Leave the MiSTer running during extraction and verification. A disc ZIP
+   can take several minutes on an SD card.
+4. Select **Launch**.
+
+| Source | Example inside the install folder |
+| --- | --- |
+| Disc ZIP with the US PC data track | `Forsaken (USA).zip` |
+| ZIP of the complete PC Data folder | `Forsaken-PC.zip` |
+| Original raw Track 01 BIN, 216,715,632 bytes | `Track 01.bin` |
+| Equivalent US disc ISO, 188,704,768 bytes | `Forsaken.iso` |
+| Complete installed PC folder | `Data/statsmessages.txt`, `Data/Levels/`, `Data/Textures/` and the rest of Data |
+
+Keep ZIPs packed. CUE files and audio tracks are optional inside a ZIP.
+For loose files copy the whole Data directory. Include the original CD's
+Data/Levels if the PC installer left it on the disc. File names can be in
+Windows case. The MiSTer runs the bundled extractor and import script.
+No desktop preparation is required.
+
+Only the US Windows CD data set has been verified. Modified files, other
+editions with different data, console releases and the remaster are unsupported.
+The importer checks the logical disc sectors or complete PC asset set, then
+generates the four level lists before publishing the game directory.
+
+### Storage and recovery
+
+Collection stages the input under `/media/fat/games/pinedra/forsaken/incoming/`
+and installs the game under `/media/fat/games/pinedra/forsaken/data/`.
+A storage override changes the parent path. If extraction fails, check the
+message, move the rejected input out of incoming and retry with one complete
+source. Existing game data is never overwritten by the preparation script.
+After a successful launch you may move incoming to a backup to reclaim space.
+Keep configs, pilots, savegame and logs when updating. The tile uses the
+player's data/pictures/s640x480.bmp.
+
+## Optional desktop preparation
 
 On a computer with Python 3.9 or later, choose **one** input below. All
 formats must contain the original US Windows CD data. Use a new output
@@ -45,11 +87,15 @@ The reference BIN is 216,715,632 bytes with SHA-256
 Its ISO payload is 188,704,768 bytes. The importer checks the logical
 sectors so rips with different padding can work.
 
-Copy **the entire forsaken-us folder** into the MiSTer's install folder.
-Keep the marker and all of data together. The default layout is
+Copy the resulting `forsaken-us` folder into `/media/fat/pinedra/install/`
+instead of a disc image. The same rule as for a PC installation takes the
+nested Data folder. The desktop-only marker can remain beside it.
+
+The prepared tree contains 3,653 game files under data and one marker.
+The layout is
 
 ```text
-/media/fat/pinedra/install/forsaken-us/
+forsaken-us/
     forsaken-us.id
     data/
         bgobjects/
@@ -63,14 +109,6 @@ Keep the marker and all of data together. The default layout is
         statsmessages.txt
         textures/
 ```
-
-Leave the raw BIN, CUE, audio tracks, CAB and ZIP on the computer.
-The prepared folder contains 3,654 files. Wait for the transfer to finish.
-Select **Games → Forsaken → Install game files**, then **Launch**.
-Collection places the marker and data under `/media/fat/games/pinedra/forsaken/`
-by default. A storage override in Collection changes that location. On first
-launch the game creates configs, pilots, savegame and logs there. Keep these
-when updating. The tile comes from your installed data/pictures/s640x480.bmp.
 
 ## Play
 
@@ -112,6 +150,7 @@ For a private local build, use a separate work directory and run
 ```sh
 FORSAKEN_LOCAL_BUILD=1 ./build.sh "$PWD/work-local" forsaken
 bash ports/forsaken/install_test.sh
+bash ports/forsaken/prepare_test.sh
 bash ports/config/tests/titles.sh
 bash ports/config/tests/run.sh
 ```
@@ -135,6 +174,10 @@ PX_TEST_PILOT to a copy of a WASD pilot for save and reload checks.
   and OpenAL Soft 1.14 headers. OpenAL, SDL and GL use the Pinedra runtime.
   The local package preserves the engine and dependency notices, including
   Daniel Aquino and Pim Goossens' Lua binding notices and the script headers.
+- [unshield 1.5.1](https://github.com/twogood/unshield/tree/871c2bf9a5694e694abeeeceb034a687fd29b243)
+  by David Eriksson and contributors extracts the verified cabinet on MiSTer.
+  The package includes the MIT, Unicode and RSA Data Security, Inc. MD5
+  Message-Digest Algorithm notices.
 - The [upstream licence notice](https://github.com/ForsakenX/forsaken/blob/5b248702ae922c29f11435a3747a2479539440d2/LICENSE)
   and [licence FAQ](https://github.com/ForsakenX/forsaken/wiki/License-faq)
   distinguish community work from remaining original code. History for

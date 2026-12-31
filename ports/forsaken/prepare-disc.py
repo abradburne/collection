@@ -2,6 +2,7 @@
 """Prepare a Windows CD image, installed PC files or a ZIP of either."""
 import argparse
 import hashlib
+import mmap
 from pathlib import Path
 import re
 import shutil
@@ -22,31 +23,51 @@ DIRS = {"bgobjects", "levels", "models", "offsets", "pictures", "sound", "splash
 EXTS = set("mx wav mxa cob bmp off pbs trg stp bsp mxv pic mis rtl bgo fx txt zon gf nod msg nme gol wat cam tel dmo".split())
 
 
-def image_data(stream):
-    # Identify the primary volume descriptor before reading a large ZIP entry.
+class Progress:
+    """Pinedra counts stdout lines. Report one per hundred assets."""
+    def __init__(self, enabled):
+        self.enabled = enabled
+        self.count = 0
+
+    def asset(self):
+        self.count += 1
+        if self.enabled and self.count % 100 == 0:
+            print("Preparing", self.count, "files")
+
+
+def import_image(stream, root, progress):
+    # Never hold an entire disc in RAM on MiSTer. Stage logical sectors on
+    # the game drive, then read only the files needed from the verified image.
     first = stream.read(168 * 2352)
     for width, offset in ((2048, 0), (2352, 16), (2352, 24)):
         for gap in (0, 150):
-            start = gap * width + offset
-            pvd = start + 16 * width
+            pvd = (gap + 16) * width + offset
             if first[pvd:pvd + 6] != b"\x01CD001":
                 continue
-            count = ISO_BYTES // 2048
-            size = start + (count - 1) * width + 2048
-            raw = first + stream.read(size - len(first))
-            if len(raw) != size:
-                return None
-            if width == 2048:
-                iso = raw[start:]
-            else:
-                iso = b"".join(raw[i:i + 2048] for i in range(start, size, width))
-            if hashlib.sha256(iso).hexdigest() == ISO_SHA:
-                return iso
-            return None
-    return None
+            stream.seek(gap * width)
+            digest = hashlib.sha256()
+            with tempfile.TemporaryFile(dir=root) as tmp:
+                remaining = ISO_BYTES // 2048
+                while remaining:
+                    count = min(remaining, 256)
+                    chunk = stream.read(count * width)
+                    if len(chunk) != count * width:
+                        return False
+                    if width != 2048:
+                        chunk = b"".join(chunk[i:i + 2048] for i in range(offset, len(chunk), width))
+                    tmp.write(chunk)
+                    digest.update(chunk)
+                    remaining -= count
+                if digest.hexdigest() != ISO_SHA:
+                    return False
+                tmp.flush()
+                with mmap.mmap(tmp.fileno(), 0, access=mmap.ACCESS_READ) as iso:
+                    extract_image(iso, root, progress)
+                return True
+    return False
 
 
-def extract_image(iso, root):
+def extract_image(iso, root, progress):
     # Only the verified Joliet image reaches this parser.
     def contents(record):
         start = int.from_bytes(record[2:6], "little") * 2048
@@ -72,15 +93,25 @@ def extract_image(iso, root):
                 target = root / path if path == "data1.cab" else root / "core" / path
                 target.parent.mkdir(parents=True, exist_ok=True)
                 target.write_bytes(contents(entry))
+                progress.asset()
 
-    walk(contents(iso[18 * 2048 + 156:]))
+    walk(contents(iso[18 * 2048 + 156:19 * 2048]))
 
 
-def unpack_cab(root):
+def unpack_cab(root, install, progress):
     cab = root / "data1.cab"
     if hashlib.sha256(cab.read_bytes()).hexdigest() != CAB_SHA:
         raise ValueError("Unrecognised DATA1.CAB. Use the original US PC CD.")
-    if shutil.which("unshield"):
+    if install:
+        helper = Path(__file__).resolve().with_name("unshield")
+        cmd = [str(helper), "-d", str(root), "-L", "x", str(cab)]
+        with subprocess.Popen(cmd, stdout=subprocess.PIPE) as child:
+            for line in child.stdout:
+                if b"extracting:" in line:
+                    progress.asset()
+            if child.wait():
+                raise ValueError("Could not extract the US PC CD cabinet")
+    elif shutil.which("unshield"):
         subprocess.run(["unshield", "-d", str(root), "-L", "x", str(cab)],
                        stdout=subprocess.DEVNULL, check=True)
     elif shutil.which("docker"):
@@ -92,8 +123,17 @@ def unpack_cab(root):
     else:
         raise ValueError("Install unshield or Docker to unpack the PC CD.")
 
+    # Some unshield versions place the two optional speech groups beside
+    # Core rather than inside it. Move whole directories on the same drive.
+    sound = root / "core/data/sound"
+    for group, folder in (("bike_computer_speech", "bikecomp"), ("biker_speech", "biker")):
+        src = root / group / "data/sound" / folder
+        if src.is_dir() and not (sound / folder).exists():
+            sound.mkdir(exist_ok=True)
+            src.rename(sound / folder)
 
-def import_files(entries, root):
+
+def import_files(entries, root, progress):
     # Only copy recognised assets into a private tree. Never extract an archive
     # wholesale or restore its links, executables, pilots or configuration.
     files = {}
@@ -114,10 +154,8 @@ def import_files(entries, root):
         raise ValueError("Select a single PC disc image")
     for opener in images:
         with opener() as f:
-            iso = image_data(f)
-        if iso is not None:
-            extract_image(iso, root)
-            return
+            if import_image(f, root, progress):
+                return
 
     roots = [p.removesuffix("enemies.txt") for p in files if p.split("/")[-1] == "enemies.txt"]
     prefixes = [prefix for prefix in roots if prefix + "textures/default.bmp" in files]
@@ -153,32 +191,46 @@ def import_files(entries, root):
             if len(payload) != size:
                 raise ValueError(f"Incorrect size: {rel}")
             out.write(payload)
+        progress.asset()
 
 
-def prepare(source, dest):
-    if dest.exists() or dest.is_symlink():
+def prepare(source, dest, install=False):
+    if install:
+        if (dest / "data").exists():
+            raise ValueError("Existing data folder. Keep a backup and move it aside before reinstalling.")
+        if not source.is_dir():
+            raise ValueError("No incoming Forsaken files")
+        choices = [p for p in source.iterdir() if p.is_dir() or p.suffix.lower() in (".zip", ".iso", ".bin")]
+        if len(choices) != 1:
+            raise ValueError("Keep just one Forsaken ZIP, image or Data folder in incoming/")
+        source = choices[0]
+    elif dest.exists() or dest.is_symlink():
         raise ValueError("Choose a new output directory")
-    with tempfile.TemporaryDirectory(dir=dest.parent) as tmp:
+    progress = Progress(install)
+    with tempfile.TemporaryDirectory(dir=dest if install else dest.parent) as tmp:
         root = Path(tmp)
         if source.is_dir():
             import_files(((p.relative_to(source).as_posix(), p.stat().st_size, lambda p=p: p.open("rb"))
-                          for p in source.rglob("*") if p.is_file() and not p.is_symlink()), root)
+                          for p in source.rglob("*") if p.is_file() and not p.is_symlink()), root, progress)
         elif source.suffix.lower() == ".zip":
             with zipfile.ZipFile(source) as archive:
                 import_files(((i.filename, i.file_size, lambda i=i: archive.open(i))
-                              for i in archive.infolist() if not i.is_dir()), root)
+                              for i in archive.infolist() if not i.is_dir()), root, progress)
         else:
             with source.open("rb") as f:
-                iso = image_data(f)
-            if iso is None:
+                valid = import_image(f, root, progress)
+            if not valid:
                 raise ValueError("Unrecognised disc. Use the original US PC data track.")
-            extract_image(iso, root)
         if (root / "data1.cab").is_file():
-            unpack_cab(root)
+            unpack_cab(root, install, progress)
+        if install:
+            print("Verifying game files")
+        progress.count = 0
         data = root / "core/data"
         digest = hashlib.sha256()
         for name in sorted(p.relative_to(data).as_posix() for p in data.rglob("*") if p.is_file()):
             digest.update(name.encode() + b"\0" + hashlib.sha256((data / name).read_bytes()).digest())
+            progress.asset()
         if digest.hexdigest() != DATA_SHA:
             raise ValueError("PC files differ from the US CD. Include all original Data files and CD Data/Levels.")
         levels = data / "levels"
@@ -189,6 +241,10 @@ def prepare(source, dest):
         lists = {"mission": missions, "battle": battle, "levels": missions + battle, "splash": special}
         for name, items in lists.items():
             (levels / (name + ".dat")).write_bytes(("\n".join(items) + "\n").encode())
+        if install:
+            data.rename(dest / "data")
+            print("Forsaken is ready")
+            return
         output = root / "forsaken-us"
         output.mkdir()
         shutil.move(data, output / "data")
@@ -198,11 +254,13 @@ def prepare(source, dest):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--install", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument("source", type=Path)
     parser.add_argument("output", type=Path)
     args = parser.parse_args()
     try:
-        prepare(args.source.resolve(), args.output.absolute())
+        prepare(args.source.resolve(), args.output.absolute(), args.install)
     except (ValueError, OSError, RuntimeError, zipfile.BadZipFile, subprocess.CalledProcessError) as error:
         parser.error(str(error))
-    print(f"Copy {args.output} as a complete folder to /media/fat/pinedra/install/")
+    if not args.install:
+        print(f"Copy {args.output} as a complete folder to /media/fat/pinedra/install/")
